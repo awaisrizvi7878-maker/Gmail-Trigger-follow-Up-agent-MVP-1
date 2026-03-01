@@ -1,0 +1,1398 @@
+{
+  "name": "Roofing Company Follow-Up Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "readStatus": "unread",
+          "receivedAfter": "={{ $now.minus({ hours: 1 }).toISO() }}"
+        }
+      },
+      "id": "trigger-gmail",
+      "name": "Gmail Trigger - New Lead Email",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [220, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "Followup_1_Delay_Days",
+              "value": "2"
+            },
+            {
+              "name": "Followup_2_Delay_Days",
+              "value": "4"
+            },
+            {
+              "name": "Followup_3_Delay_Days",
+              "value": "7"
+            },
+            {
+              "name": "Final_Followup_Delay_Days",
+              "value": "10"
+            },
+            {
+              "name": "Manager_Email_Address",
+              "value": "manager@yourroofingcompany.com"
+            },
+            {
+              "name": "Company_Name",
+              "value": "Your Roofing Company"
+            },
+            {
+              "name": "Company_Phone",
+              "value": "(555) 123-4567"
+            },
+            {
+              "name": "Followup_Email_1_Subject",
+              "value": "Following Up on Your Roofing Quote — {{name}}"
+            },
+            {
+              "name": "Followup_Email_1_Template",
+              "value": "Hi {{name}},\n\nI hope this message finds you well! I wanted to follow up on the roofing quote we provided for your property at {{address}}.\n\nWe quoted {{quote_amount}} for the project, and I wanted to check in to see if you had any questions or concerns we can address.\n\nWe'd love to help you get your roof taken care of. If you're ready to move forward or just need some clarification, feel free to reply to this email or give us a call.\n\nLooking forward to hearing from you!\n\nBest regards,\n{{company_name}}\n{{company_phone}}"
+            },
+            {
+              "name": "Followup_Email_2_Subject",
+              "value": "Quick Check-In on Your Roof Project — {{name}}"
+            },
+            {
+              "name": "Followup_Email_2_Template",
+              "value": "Hi {{name}},\n\nJust wanted to touch base again regarding your roofing project at {{address}}.\n\nI understand that deciding on a roofing project is a big decision, and we want to make sure you have all the information you need. Your quote of {{quote_amount}} is still valid, and we're ready to help whenever you are.\n\nIs there anything specific holding you back? We're happy to answer any questions or adjust the scope if needed.\n\nBest regards,\n{{company_name}}\n{{company_phone}}"
+            },
+            {
+              "name": "Followup_Email_3_Subject",
+              "value": "Don't Miss Out on Your Roofing Quote — {{name}}"
+            },
+            {
+              "name": "Followup_Email_3_Template",
+              "value": "Hi {{name}},\n\nI'm reaching out one more time about your roofing quote for {{address}}.\n\nWe know timing is everything, and we want you to know that your quote of {{quote_amount}} won't last forever. With the season approaching, our schedule fills up quickly.\n\nIf you're still considering the project, now would be a great time to lock in your spot. We can also discuss financing options if budget is a concern.\n\nJust reply to this email and we'll get things rolling!\n\nBest regards,\n{{company_name}}\n{{company_phone}}"
+            },
+            {
+              "name": "Final_Email_Subject",
+              "value": "Last Follow-Up on Your Roofing Quote — {{name}}"
+            },
+            {
+              "name": "Final_Email_Template",
+              "value": "Hi {{name}},\n\nThis will be my last follow-up regarding your roofing quote for {{address}}.\n\nWe provided a quote of {{quote_amount}}, and we truly believe we can deliver excellent work for your property. However, we understand if the timing isn't right.\n\nIf you ever decide to move forward in the future, don't hesitate to reach out. We'll be happy to provide an updated quote.\n\nWishing you all the best!\n\nBest regards,\n{{company_name}}\n{{company_phone}}"
+            },
+            {
+              "name": "Manager_Notification_Subject",
+              "value": "🔥 Hot Lead Alert: {{name}} is INTERESTED"
+            },
+            {
+              "name": "Manager_Notification_Template",
+              "value": "INTERESTED LEAD DETECTED!\n\n--- Lead Details ---\nName: {{name}}\nEmail: {{email}}\nAddress: {{address}}\nQuote Provided: {{quote_amount}}\n\n--- Customer Reply ---\n{{reply_text}}\n\n--- Classification ---\nAI Classification: INTERESTED\n\nAction Required: Please contact this lead immediately to close the deal.\n\nThis is an automated notification from the Roofing Follow-Up Agent."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "config-node",
+      "name": "Set Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract lead data from the incoming email body\nconst emailBody = $('Gmail Trigger - New Lead Email').item.json.text || $('Gmail Trigger - New Lead Email').item.json.snippet || '';\nconst config = $('Set Configuration').item.json;\n\n// Parse structured lead data from email\nfunction extractField(text, fieldName) {\n  const regex = new RegExp(fieldName + '\\\\s*:\\\\s*(.+)', 'i');\n  const match = text.match(regex);\n  return match ? match[1].trim() : '';\n}\n\nconst leadName = extractField(emailBody, 'Name');\nconst leadEmail = extractField(emailBody, 'Email');\nconst leadAddress = extractField(emailBody, 'Address');\nconst quoteAmount = extractField(emailBody, 'Quote Provided') || extractField(emailBody, 'Quote');\n\n// Generate a unique lead ID based on email + timestamp\nconst leadId = Buffer.from(leadEmail + '_' + Date.now()).toString('base64').replace(/[^a-zA-Z0-9]/g, '').substring(0, 20);\n\n// Validate extracted data\nif (!leadName || !leadEmail) {\n  throw new Error('Could not extract lead Name or Email from the incoming email. Please ensure the email follows the format: Name: ..., Email: ..., Address: ..., Quote Provided: ...');\n}\n\nreturn [{\n  json: {\n    lead_id: leadId,\n    name: leadName,\n    email: leadEmail,\n    address: leadAddress,\n    quote_amount: quoteAmount,\n    status: 'Active',\n    current_step: 0,\n    manager_notified: false,\n    created_at: new Date().toISOString(),\n    last_email_sent: null,\n    reply_classification: null,\n    thread_id: $('Gmail Trigger - New Lead Email').item.json.threadId || null,\n    original_message_id: $('Gmail Trigger - New Lead Email').item.json.id || null,\n    // Config passthrough\n    config: {\n      followup_1_delay: parseInt(config.Followup_1_Delay_Days),\n      followup_2_delay: parseInt(config.Followup_2_Delay_Days),\n      followup_3_delay: parseInt(config.Followup_3_Delay_Days),\n      final_followup_delay: parseInt(config.Final_Followup_Delay_Days),\n      manager_email: config.Manager_Email_Address,\n      company_name: config.Company_Name,\n      company_phone: config.Company_Phone,\n      templates: {\n        followup_1: { subject: config.Followup_Email_1_Subject, body: config.Followup_Email_1_Template },\n        followup_2: { subject: config.Followup_Email_2_Subject, body: config.Followup_Email_2_Template },\n        followup_3: { subject: config.Followup_Email_3_Subject, body: config.Followup_Email_3_Template },\n        final: { subject: config.Final_Email_Subject, body: config.Final_Email_Template },\n        manager: { subject: config.Manager_Notification_Subject, body: config.Manager_Notification_Template }\n      }\n    }\n  }\n}];"
+      },
+      "id": "parse-lead",
+      "name": "Parse Lead Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "address": "={{ $json.address }}",
+            "quote_amount": "={{ $json.quote_amount }}",
+            "status": "Active",
+            "current_step": "0",
+            "last_email_sent": "",
+            "reply_classification": "",
+            "manager_notified": "No",
+            "created_at": "={{ $json.created_at }}",
+            "thread_id": "={{ $json.thread_id }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "store-lead",
+      "name": "Store Lead in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [940, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare Follow-Up Email 1\nconst lead = $('Parse Lead Data').item.json;\nconst template = lead.config.templates.followup_1;\n\nfunction fillTemplate(text, data) {\n  return text\n    .replace(/\\{\\{name\\}\\}/g, data.name)\n    .replace(/\\{\\{email\\}\\}/g, data.email)\n    .replace(/\\{\\{address\\}\\}/g, data.address)\n    .replace(/\\{\\{quote_amount\\}\\}/g, data.quote_amount)\n    .replace(/\\{\\{company_name\\}\\}/g, data.config.company_name)\n    .replace(/\\{\\{company_phone\\}\\}/g, data.config.company_phone);\n}\n\nreturn [{\n  json: {\n    ...lead,\n    email_subject: fillTemplate(template.subject, lead),\n    email_body: fillTemplate(template.body, lead),\n    current_step: 1\n  }\n}];"
+      },
+      "id": "prepare-followup-1",
+      "name": "Prepare Follow-Up 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1420, 300]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Parse Lead Data').item.json.config.followup_1_delay }}",
+        "unit": "days"
+      },
+      "id": "wait-followup-1",
+      "name": "Wait - Follow-Up 1 Delay",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1180, 300],
+      "webhookId": "followup-1-wait"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.email_subject }}",
+        "message": "={{ $json.email_body }}",
+        "options": {}
+      },
+      "id": "send-followup-1",
+      "name": "Send Follow-Up Email 1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1660, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Log the error for Follow-Up 1\nconst error = $input.item.json;\nconst lead = $('Parse Lead Data').item.json;\nconsole.log(`ERROR: Failed to send Follow-Up 1 to ${lead.email}. Error: ${JSON.stringify(error)}`);\nreturn [{\n  json: {\n    error_type: 'gmail_send_failure',\n    step: 'followup_1',\n    lead_email: lead.email,\n    lead_name: lead.name,\n    timestamp: new Date().toISOString(),\n    error_details: JSON.stringify(error)\n  }\n}];"
+      },
+      "id": "error-log-1",
+      "name": "Error Log - FU1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1900, 500]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}",
+            "current_step": "1",
+            "last_email_sent": "={{ $now.toISO() }}",
+            "status": "Active"
+          }
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "id": "update-sheet-step1",
+      "name": "Update Sheet - Step 1 Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1900, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Parse Lead Data').item.json.config.followup_2_delay }}",
+        "unit": "days"
+      },
+      "id": "wait-reply-check-1",
+      "name": "Wait Before Reply Check 1",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [2140, 300],
+      "webhookId": "reply-check-1-wait"
+    },
+    {
+      "parameters": {
+        "filters": {
+          "q": "from:{{ $('Parse Lead Data').item.json.email }} newer_than:{{ $('Parse Lead Data').item.json.config.followup_2_delay }}d",
+          "readStatus": "unread"
+        },
+        "returnAll": false,
+        "limit": 5
+      },
+      "id": "check-reply-1",
+      "name": "Check Reply After FU1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [2380, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "has-reply-1",
+              "leftValue": "={{ $json.resultSizeEstimate || $input.item.json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "has-reply-1",
+      "name": "Has Reply? (After FU1)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2620, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a customer reply classifier for a roofing company. Classify the customer reply into EXACTLY one of the following categories:\n\nINTERESTED - The customer wants to proceed, asks about next steps, scheduling, shows buying intent, asks questions about the service, wants to negotiate, or expresses any positive inclination.\n\nNEUTRAL - The customer is delaying, says they need to think about it, talk to someone, mentions timing issues, gives vague responses, or neither commits nor declines.\n\nNEGATIVE - The customer clearly declines, says they went with another company, says they're not interested, asks to stop contacting them, or gives any clear rejection.\n\nReturn ONLY one word: INTERESTED, NEUTRAL, or NEGATIVE. Nothing else."
+            },
+            {
+              "role": "user",
+              "content": "Classify this customer reply:\n\n{{ $json.text || $json.snippet }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0,
+          "maxTokens": 10
+        }
+      },
+      "id": "ai-classify-1",
+      "name": "AI Classify Reply 1",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [2860, 180],
+      "credentials": {
+        "openAiApi": {
+          "id": "OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// AI classification fallback - default to NEUTRAL on failure\nreturn [{\n  json: {\n    classification: 'NEUTRAL',\n    fallback: true,\n    error: 'AI classification failed, defaulting to NEUTRAL to continue sequence'\n  }\n}];"
+      },
+      "id": "ai-fallback-1",
+      "name": "AI Fallback - Default NEUTRAL 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3100, 380]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "check-interested-1",
+              "leftValue": "={{ ($json.message?.content || $json.classification || '').toString().toUpperCase().trim() }}",
+              "rightValue": "INTERESTED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-classification-1-interested",
+      "name": "Is INTERESTED? (1)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [3340, 180]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "check-negative-1",
+              "leftValue": "={{ ($json.message?.content || $json.classification || '').toString().toUpperCase().trim() }}",
+              "rightValue": "NEGATIVE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-classification-1-negative",
+      "name": "Is NEGATIVE? (1)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [3340, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare manager notification email\nconst lead = $('Parse Lead Data').item.json;\nconst config = lead.config;\nconst replyText = $('Check Reply After FU1').item.json.text || $('Check Reply After FU1').item.json.snippet || 'No reply text available';\n\nfunction fillTemplate(text, data, replyText) {\n  return text\n    .replace(/\\{\\{name\\}\\}/g, data.name)\n    .replace(/\\{\\{email\\}\\}/g, data.email)\n    .replace(/\\{\\{address\\}\\}/g, data.address)\n    .replace(/\\{\\{quote_amount\\}\\}/g, data.quote_amount)\n    .replace(/\\{\\{reply_text\\}\\}/g, replyText)\n    .replace(/\\{\\{company_name\\}\\}/g, data.config.company_name)\n    .replace(/\\{\\{company_phone\\}\\}/g, data.config.company_phone);\n}\n\nreturn [{\n  json: {\n    manager_email: config.manager_email,\n    subject: fillTemplate(config.templates.manager.subject, lead, replyText),\n    body: fillTemplate(config.templates.manager.body, lead, replyText),\n    lead_name: lead.name,\n    lead_email: lead.email\n  }\n}];"
+      },
+      "id": "prepare-manager-notify-1",
+      "name": "Prepare Manager Notification 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3580, 60]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.manager_email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "send-manager-notify-1",
+      "name": "Notify Manager 1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [3820, 60],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}",
+            "status": "Closed - Interested",
+            "reply_classification": "INTERESTED",
+            "manager_notified": "Yes"
+          }
+        },
+        "options": {}
+      },
+      "id": "update-sheet-interested-1",
+      "name": "Update Sheet - INTERESTED 1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [4060, 60],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}",
+            "status": "Stopped - Negative",
+            "reply_classification": "NEGATIVE"
+          }
+        },
+        "options": {}
+      },
+      "id": "update-sheet-negative-1",
+      "name": "Update Sheet - NEGATIVE 1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [3580, 540],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare Follow-Up Email 2\nconst lead = $('Parse Lead Data').item.json;\nconst template = lead.config.templates.followup_2;\n\nfunction fillTemplate(text, data) {\n  return text\n    .replace(/\\{\\{name\\}\\}/g, data.name)\n    .replace(/\\{\\{email\\}\\}/g, data.email)\n    .replace(/\\{\\{address\\}\\}/g, data.address)\n    .replace(/\\{\\{quote_amount\\}\\}/g, data.quote_amount)\n    .replace(/\\{\\{company_name\\}\\}/g, data.config.company_name)\n    .replace(/\\{\\{company_phone\\}\\}/g, data.config.company_phone);\n}\n\nreturn [{\n  json: {\n    ...lead,\n    email_subject: fillTemplate(template.subject, lead),\n    email_body: fillTemplate(template.body, lead),\n    current_step: 2\n  }\n}];"
+      },
+      "id": "prepare-followup-2",
+      "name": "Prepare Follow-Up 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3580, 780]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.email_subject }}",
+        "message": "={{ $json.email_body }}",
+        "options": {}
+      },
+      "id": "send-followup-2",
+      "name": "Send Follow-Up Email 2",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [3820, 780],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Log error for Follow-Up 2\nconst error = $input.item.json;\nconst lead = $('Parse Lead Data').item.json;\nconsole.log(`ERROR: Failed to send Follow-Up 2 to ${lead.email}. Error: ${JSON.stringify(error)}`);\nreturn [{\n  json: {\n    error_type: 'gmail_send_failure',\n    step: 'followup_2',\n    lead_email: lead.email,\n    lead_name: lead.name,\n    timestamp: new Date().toISOString(),\n    error_details: JSON.stringify(error)\n  }\n}];"
+      },
+      "id": "error-log-2",
+      "name": "Error Log - FU2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4060, 980]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}",
+            "current_step": "2",
+            "last_email_sent": "={{ $now.toISO() }}",
+            "status": "Active"
+          }
+        },
+        "options": {}
+      },
+      "id": "update-sheet-step2",
+      "name": "Update Sheet - Step 2 Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [4060, 780],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Parse Lead Data').item.json.config.followup_3_delay }}",
+        "unit": "days"
+      },
+      "id": "wait-reply-check-2",
+      "name": "Wait Before Reply Check 2",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [4300, 780],
+      "webhookId": "reply-check-2-wait"
+    },
+    {
+      "parameters": {
+        "filters": {
+          "q": "from:{{ $('Parse Lead Data').item.json.email }} newer_than:{{ $('Parse Lead Data').item.json.config.followup_3_delay }}d",
+          "readStatus": "unread"
+        },
+        "returnAll": false,
+        "limit": 5
+      },
+      "id": "check-reply-2",
+      "name": "Check Reply After FU2",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [4540, 780],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "has-reply-2",
+              "leftValue": "={{ $json.resultSizeEstimate || $input.item.json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "has-reply-2",
+      "name": "Has Reply? (After FU2)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [4780, 780]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a customer reply classifier for a roofing company. Classify the customer reply into EXACTLY one of the following categories:\n\nINTERESTED - The customer wants to proceed, asks about next steps, scheduling, shows buying intent, asks questions about the service, wants to negotiate, or expresses any positive inclination.\n\nNEUTRAL - The customer is delaying, says they need to think about it, talk to someone, mentions timing issues, gives vague responses, or neither commits nor declines.\n\nNEGATIVE - The customer clearly declines, says they went with another company, says they're not interested, asks to stop contacting them, or gives any clear rejection.\n\nReturn ONLY one word: INTERESTED, NEUTRAL, or NEGATIVE. Nothing else."
+            },
+            {
+              "role": "user",
+              "content": "Classify this customer reply:\n\n{{ $json.text || $json.snippet }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0,
+          "maxTokens": 10
+        }
+      },
+      "id": "ai-classify-2",
+      "name": "AI Classify Reply 2",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [5020, 660],
+      "credentials": {
+        "openAiApi": {
+          "id": "OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { classification: 'NEUTRAL', fallback: true } }];"
+      },
+      "id": "ai-fallback-2",
+      "name": "AI Fallback - Default NEUTRAL 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [5260, 860]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "check-interested-2",
+              "leftValue": "={{ ($json.message?.content || $json.classification || '').toString().toUpperCase().trim() }}",
+              "rightValue": "INTERESTED",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-classification-2-interested",
+      "name": "Is INTERESTED? (2)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [5500, 660]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "check-negative-2",
+              "leftValue": "={{ ($json.message?.content || $json.classification || '').toString().toUpperCase().trim() }}",
+              "rightValue": "NEGATIVE",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-classification-2-negative",
+      "name": "Is NEGATIVE? (2)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [5500, 900]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $('Parse Lead Data').item.json;\nconst config = lead.config;\nconst replyText = $('Check Reply After FU2').item.json.text || $('Check Reply After FU2').item.json.snippet || 'No reply text';\n\nfunction fillTemplate(text, data, replyText) {\n  return text.replace(/\\{\\{name\\}\\}/g, data.name).replace(/\\{\\{email\\}\\}/g, data.email).replace(/\\{\\{address\\}\\}/g, data.address).replace(/\\{\\{quote_amount\\}\\}/g, data.quote_amount).replace(/\\{\\{reply_text\\}\\}/g, replyText).replace(/\\{\\{company_name\\}\\}/g, data.config.company_name).replace(/\\{\\{company_phone\\}\\}/g, data.config.company_phone);\n}\n\nreturn [{ json: { manager_email: config.manager_email, subject: fillTemplate(config.templates.manager.subject, lead, replyText), body: fillTemplate(config.templates.manager.body, lead, replyText) } }];"
+      },
+      "id": "prepare-manager-notify-2",
+      "name": "Prepare Manager Notification 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [5740, 540]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.manager_email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "send-manager-notify-2",
+      "name": "Notify Manager 2",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [5980, 540],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "GMAIL_CREDENTIAL_ID",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "list", "value": "Leads" },
+        "columns": { "mappingMode": "defineBelow", "value": { "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}", "status": "Closed - Interested", "reply_classification": "INTERESTED", "manager_notified": "Yes" } },
+        "options": {}
+      },
+      "id": "update-sheet-interested-2",
+      "name": "Update Sheet - INTERESTED 2",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [6220, 540],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "GOOGLE_SHEETS_CREDENTIAL_ID", "name": "Google Sheets Account" } }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "list", "value": "Leads" },
+        "columns": { "mappingMode": "defineBelow", "value": { "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}", "status": "Stopped - Negative", "reply_classification": "NEGATIVE" } },
+        "options": {}
+      },
+      "id": "update-sheet-negative-2",
+      "name": "Update Sheet - NEGATIVE 2",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [5740, 1020],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "GOOGLE_SHEETS_CREDENTIAL_ID", "name": "Google Sheets Account" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $('Parse Lead Data').item.json;\nconst template = lead.config.templates.followup_3;\n\nfunction fillTemplate(text, data) {\n  return text.replace(/\\{\\{name\\}\\}/g, data.name).replace(/\\{\\{email\\}\\}/g, data.email).replace(/\\{\\{address\\}\\}/g, data.address).replace(/\\{\\{quote_amount\\}\\}/g, data.quote_amount).replace(/\\{\\{company_name\\}\\}/g, data.config.company_name).replace(/\\{\\{company_phone\\}\\}/g, data.config.company_phone);\n}\n\nreturn [{ json: { ...lead, email_subject: fillTemplate(template.subject, lead), email_body: fillTemplate(template.body, lead), current_step: 3 } }];"
+      },
+      "id": "prepare-followup-3",
+      "name": "Prepare Follow-Up 3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [5740, 1260]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.email_subject }}",
+        "message": "={{ $json.email_body }}",
+        "options": {}
+      },
+      "id": "send-followup-3",
+      "name": "Send Follow-Up Email 3",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [5980, 1260],
+      "credentials": { "gmailOAuth2": { "id": "GMAIL_CREDENTIAL_ID", "name": "Gmail Account" } },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const error = $input.item.json;\nconst lead = $('Parse Lead Data').item.json;\nreturn [{ json: { error_type: 'gmail_send_failure', step: 'followup_3', lead_email: lead.email, timestamp: new Date().toISOString(), error_details: JSON.stringify(error) } }];"
+      },
+      "id": "error-log-3",
+      "name": "Error Log - FU3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [6220, 1460]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "list", "value": "Leads" },
+        "columns": { "mappingMode": "defineBelow", "value": { "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}", "current_step": "3", "last_email_sent": "={{ $now.toISO() }}", "status": "Active" } },
+        "options": {}
+      },
+      "id": "update-sheet-step3",
+      "name": "Update Sheet - Step 3 Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [6220, 1260],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "GOOGLE_SHEETS_CREDENTIAL_ID", "name": "Google Sheets Account" } }
+    },
+    {
+      "parameters": {
+        "amount": "={{ $('Parse Lead Data').item.json.config.final_followup_delay }}",
+        "unit": "days"
+      },
+      "id": "wait-reply-check-3",
+      "name": "Wait Before Reply Check 3",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [6460, 1260],
+      "webhookId": "reply-check-3-wait"
+    },
+    {
+      "parameters": {
+        "filters": {
+          "q": "from:{{ $('Parse Lead Data').item.json.email }} newer_than:{{ $('Parse Lead Data').item.json.config.final_followup_delay }}d",
+          "readStatus": "unread"
+        },
+        "returnAll": false,
+        "limit": 5
+      },
+      "id": "check-reply-3",
+      "name": "Check Reply After FU3",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [6700, 1260],
+      "credentials": { "gmailOAuth2": { "id": "GMAIL_CREDENTIAL_ID", "name": "Gmail Account" } }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "has-reply-3",
+              "leftValue": "={{ $json.resultSizeEstimate || $input.item.json.id }}",
+              "rightValue": "",
+              "operator": { "type": "string", "operation": "exists" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "has-reply-3",
+      "name": "Has Reply? (After FU3)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [6940, 1260]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a customer reply classifier for a roofing company. Classify the customer reply into EXACTLY one of the following categories:\n\nINTERESTED - The customer wants to proceed, asks about next steps, scheduling, shows buying intent, asks questions about the service, wants to negotiate, or expresses any positive inclination.\n\nNEUTRAL - The customer is delaying, says they need to think about it, talk to someone, mentions timing issues, gives vague responses, or neither commits nor declines.\n\nNEGATIVE - The customer clearly declines, says they went with another company, says they're not interested, asks to stop contacting them, or gives any clear rejection.\n\nReturn ONLY one word: INTERESTED, NEUTRAL, or NEGATIVE. Nothing else."
+            },
+            {
+              "role": "user",
+              "content": "Classify this customer reply:\n\n{{ $json.text || $json.snippet }}"
+            }
+          ]
+        },
+        "options": { "temperature": 0, "maxTokens": 10 }
+      },
+      "id": "ai-classify-3",
+      "name": "AI Classify Reply 3",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [7180, 1140],
+      "credentials": { "openAiApi": { "id": "OPENAI_CREDENTIAL_ID", "name": "OpenAI Account" } },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { classification: 'NEUTRAL', fallback: true } }];"
+      },
+      "id": "ai-fallback-3",
+      "name": "AI Fallback - Default NEUTRAL 3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [7420, 1340]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "check-interested-3",
+              "leftValue": "={{ ($json.message?.content || $json.classification || '').toString().toUpperCase().trim() }}",
+              "rightValue": "INTERESTED",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-classification-3-interested",
+      "name": "Is INTERESTED? (3)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [7660, 1140]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "check-negative-3",
+              "leftValue": "={{ ($json.message?.content || $json.classification || '').toString().toUpperCase().trim() }}",
+              "rightValue": "NEGATIVE",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-classification-3-negative",
+      "name": "Is NEGATIVE? (3)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [7660, 1380]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $('Parse Lead Data').item.json;\nconst config = lead.config;\nconst replyText = $('Check Reply After FU3').item.json.text || $('Check Reply After FU3').item.json.snippet || 'No reply text';\n\nfunction fillTemplate(text, data, replyText) {\n  return text.replace(/\\{\\{name\\}\\}/g, data.name).replace(/\\{\\{email\\}\\}/g, data.email).replace(/\\{\\{address\\}\\}/g, data.address).replace(/\\{\\{quote_amount\\}\\}/g, data.quote_amount).replace(/\\{\\{reply_text\\}\\}/g, replyText).replace(/\\{\\{company_name\\}\\}/g, data.config.company_name).replace(/\\{\\{company_phone\\}\\}/g, data.config.company_phone);\n}\n\nreturn [{ json: { manager_email: config.manager_email, subject: fillTemplate(config.templates.manager.subject, lead, replyText), body: fillTemplate(config.templates.manager.body, lead, replyText) } }];"
+      },
+      "id": "prepare-manager-notify-3",
+      "name": "Prepare Manager Notification 3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [7900, 1020]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.manager_email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "send-manager-notify-3",
+      "name": "Notify Manager 3",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [8140, 1020],
+      "credentials": { "gmailOAuth2": { "id": "GMAIL_CREDENTIAL_ID", "name": "Gmail Account" } }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "list", "value": "Leads" },
+        "columns": { "mappingMode": "defineBelow", "value": { "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}", "status": "Closed - Interested", "reply_classification": "INTERESTED", "manager_notified": "Yes" } },
+        "options": {}
+      },
+      "id": "update-sheet-interested-3",
+      "name": "Update Sheet - INTERESTED 3",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [8380, 1020],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "GOOGLE_SHEETS_CREDENTIAL_ID", "name": "Google Sheets Account" } }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "list", "value": "Leads" },
+        "columns": { "mappingMode": "defineBelow", "value": { "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}", "status": "Stopped - Negative", "reply_classification": "NEGATIVE" } },
+        "options": {}
+      },
+      "id": "update-sheet-negative-3",
+      "name": "Update Sheet - NEGATIVE 3",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [7900, 1500],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "GOOGLE_SHEETS_CREDENTIAL_ID", "name": "Google Sheets Account" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $('Parse Lead Data').item.json;\nconst template = lead.config.templates.final;\n\nfunction fillTemplate(text, data) {\n  return text.replace(/\\{\\{name\\}\\}/g, data.name).replace(/\\{\\{email\\}\\}/g, data.email).replace(/\\{\\{address\\}\\}/g, data.address).replace(/\\{\\{quote_amount\\}\\}/g, data.quote_amount).replace(/\\{\\{company_name\\}\\}/g, data.config.company_name).replace(/\\{\\{company_phone\\}\\}/g, data.config.company_phone);\n}\n\nreturn [{ json: { ...lead, email_subject: fillTemplate(template.subject, lead), email_body: fillTemplate(template.body, lead), current_step: 4 } }];"
+      },
+      "id": "prepare-final-followup",
+      "name": "Prepare Final Follow-Up",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [7900, 1740]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.email_subject }}",
+        "message": "={{ $json.email_body }}",
+        "options": {}
+      },
+      "id": "send-final-followup",
+      "name": "Send Final Follow-Up Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [8140, 1740],
+      "credentials": { "gmailOAuth2": { "id": "GMAIL_CREDENTIAL_ID", "name": "Gmail Account" } },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const error = $input.item.json;\nconst lead = $('Parse Lead Data').item.json;\nreturn [{ json: { error_type: 'gmail_send_failure', step: 'final_followup', lead_email: lead.email, timestamp: new Date().toISOString(), error_details: JSON.stringify(error) } }];"
+      },
+      "id": "error-log-final",
+      "name": "Error Log - Final",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [8380, 1940]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "list", "value": "Leads" },
+        "columns": { "mappingMode": "defineBelow", "value": { "lead_id": "={{ $('Parse Lead Data').item.json.lead_id }}", "current_step": "4", "last_email_sent": "={{ $now.toISO() }}", "status": "Completed - No Response" } },
+        "options": {}
+      },
+      "id": "update-sheet-final",
+      "name": "Update Sheet - Sequence Complete",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [8380, 1740],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "GOOGLE_SHEETS_CREDENTIAL_ID", "name": "Google Sheets Account" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Append to error log sheet\nconst errorData = $input.item.json;\nreturn [{ json: errorData }];"
+      },
+      "id": "central-error-logger",
+      "name": "Central Error Logger",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [9000, 1200]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "list", "value": "ErrorLog" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "error_type": "={{ $json.error_type }}",
+            "step": "={{ $json.step }}",
+            "lead_email": "={{ $json.lead_email }}",
+            "timestamp": "={{ $json.timestamp }}",
+            "error_details": "={{ $json.error_details }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-to-sheet",
+      "name": "Log Error to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [9240, 1200],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "GOOGLE_SHEETS_CREDENTIAL_ID", "name": "Google Sheets Account" } }
+    }
+  ],
+  "connections": {
+    "Gmail Trigger - New Lead Email": {
+      "main": [
+        [{ "node": "Set Configuration", "type": "main", "index": 0 }]
+      ]
+    },
+    "Set Configuration": {
+      "main": [
+        [{ "node": "Parse Lead Data", "type": "main", "index": 0 }]
+      ]
+    },
+    "Parse Lead Data": {
+      "main": [
+        [{ "node": "Store Lead in Google Sheets", "type": "main", "index": 0 }]
+      ]
+    },
+    "Store Lead in Google Sheets": {
+      "main": [
+        [{ "node": "Wait - Follow-Up 1 Delay", "type": "main", "index": 0 }]
+      ]
+    },
+    "Wait - Follow-Up 1 Delay": {
+      "main": [
+        [{ "node": "Prepare Follow-Up 1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Follow-Up 1": {
+      "main": [
+        [{ "node": "Send Follow-Up Email 1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Follow-Up Email 1": {
+      "main": [
+        [{ "node": "Update Sheet - Step 1 Sent", "type": "main", "index": 0 }],
+        [{ "node": "Error Log - FU1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Update Sheet - Step 1 Sent": {
+      "main": [
+        [{ "node": "Wait Before Reply Check 1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Wait Before Reply Check 1": {
+      "main": [
+        [{ "node": "Check Reply After FU1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Reply After FU1": {
+      "main": [
+        [{ "node": "Has Reply? (After FU1)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Has Reply? (After FU1)": {
+      "main": [
+        [{ "node": "AI Classify Reply 1", "type": "main", "index": 0 }],
+        [{ "node": "Prepare Follow-Up 2", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Classify Reply 1": {
+      "main": [
+        [{ "node": "Is INTERESTED? (1)", "type": "main", "index": 0 }],
+        [{ "node": "AI Fallback - Default NEUTRAL 1", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Fallback - Default NEUTRAL 1": {
+      "main": [
+        [{ "node": "Is INTERESTED? (1)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Is INTERESTED? (1)": {
+      "main": [
+        [{ "node": "Prepare Manager Notification 1", "type": "main", "index": 0 }],
+        [{ "node": "Is NEGATIVE? (1)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Is NEGATIVE? (1)": {
+      "main": [
+        [{ "node": "Update Sheet - NEGATIVE 1", "type": "main", "index": 0 }],
+        [{ "node": "Prepare Follow-Up 2", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Manager Notification 1": {
+      "main": [
+        [{ "node": "Notify Manager 1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Notify Manager 1": {
+      "main": [
+        [{ "node": "Update Sheet - INTERESTED 1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Follow-Up 2": {
+      "main": [
+        [{ "node": "Send Follow-Up Email 2", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Follow-Up Email 2": {
+      "main": [
+        [{ "node": "Update Sheet - Step 2 Sent", "type": "main", "index": 0 }],
+        [{ "node": "Error Log - FU2", "type": "main", "index": 0 }]
+      ]
+    },
+    "Update Sheet - Step 2 Sent": {
+      "main": [
+        [{ "node": "Wait Before Reply Check 2", "type": "main", "index": 0 }]
+      ]
+    },
+    "Wait Before Reply Check 2": {
+      "main": [
+        [{ "node": "Check Reply After FU2", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Reply After FU2": {
+      "main": [
+        [{ "node": "Has Reply? (After FU2)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Has Reply? (After FU2)": {
+      "main": [
+        [{ "node": "AI Classify Reply 2", "type": "main", "index": 0 }],
+        [{ "node": "Prepare Follow-Up 3", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Classify Reply 2": {
+      "main": [
+        [{ "node": "Is INTERESTED? (2)", "type": "main", "index": 0 }],
+        [{ "node": "AI Fallback - Default NEUTRAL 2", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Fallback - Default NEUTRAL 2": {
+      "main": [
+        [{ "node": "Is INTERESTED? (2)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Is INTERESTED? (2)": {
+      "main": [
+        [{ "node": "Prepare Manager Notification 2", "type": "main", "index": 0 }],
+        [{ "node": "Is NEGATIVE? (2)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Is NEGATIVE? (2)": {
+      "main": [
+        [{ "node": "Update Sheet - NEGATIVE 2", "type": "main", "index": 0 }],
+        [{ "node": "Prepare Follow-Up 3", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Manager Notification 2": {
+      "main": [
+        [{ "node": "Notify Manager 2", "type": "main", "index": 0 }]
+      ]
+    },
+    "Notify Manager 2": {
+      "main": [
+        [{ "node": "Update Sheet - INTERESTED 2", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Follow-Up 3": {
+      "main": [
+        [{ "node": "Send Follow-Up Email 3", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Follow-Up Email 3": {
+      "main": [
+        [{ "node": "Update Sheet - Step 3 Sent", "type": "main", "index": 0 }],
+        [{ "node": "Error Log - FU3", "type": "main", "index": 0 }]
+      ]
+    },
+    "Update Sheet - Step 3 Sent": {
+      "main": [
+        [{ "node": "Wait Before Reply Check 3", "type": "main", "index": 0 }]
+      ]
+    },
+    "Wait Before Reply Check 3": {
+      "main": [
+        [{ "node": "Check Reply After FU3", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Reply After FU3": {
+      "main": [
+        [{ "node": "Has Reply? (After FU3)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Has Reply? (After FU3)": {
+      "main": [
+        [{ "node": "AI Classify Reply 3", "type": "main", "index": 0 }],
+        [{ "node": "Prepare Final Follow-Up", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Classify Reply 3": {
+      "main": [
+        [{ "node": "Is INTERESTED? (3)", "type": "main", "index": 0 }],
+        [{ "node": "AI Fallback - Default NEUTRAL 3", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Fallback - Default NEUTRAL 3": {
+      "main": [
+        [{ "node": "Is INTERESTED? (3)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Is INTERESTED? (3)": {
+      "main": [
+        [{ "node": "Prepare Manager Notification 3", "type": "main", "index": 0 }],
+        [{ "node": "Is NEGATIVE? (3)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Is NEGATIVE? (3)": {
+      "main": [
+        [{ "node": "Update Sheet - NEGATIVE 3", "type": "main", "index": 0 }],
+        [{ "node": "Prepare Final Follow-Up", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Manager Notification 3": {
+      "main": [
+        [{ "node": "Notify Manager 3", "type": "main", "index": 0 }]
+      ]
+    },
+    "Notify Manager 3": {
+      "main": [
+        [{ "node": "Update Sheet - INTERESTED 3", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Final Follow-Up": {
+      "main": [
+        [{ "node": "Send Final Follow-Up Email", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Final Follow-Up Email": {
+      "main": [
+        [{ "node": "Update Sheet - Sequence Complete", "type": "main", "index": 0 }],
+        [{ "node": "Error Log - Final", "type": "main", "index": 0 }]
+      ]
+    },
+    "Error Log - FU1": {
+      "main": [
+        [{ "node": "Central Error Logger", "type": "main", "index": 0 }]
+      ]
+    },
+    "Error Log - FU2": {
+      "main": [
+        [{ "node": "Central Error Logger", "type": "main", "index": 0 }]
+      ]
+    },
+    "Error Log - FU3": {
+      "main": [
+        [{ "node": "Central Error Logger", "type": "main", "index": 0 }]
+      ]
+    },
+    "Error Log - Final": {
+      "main": [
+        [{ "node": "Central Error Logger", "type": "main", "index": 0 }]
+      ]
+    },
+    "Central Error Logger": {
+      "main": [
+        [{ "node": "Log Error to Sheet", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [
+    { "name": "roofing" },
+    { "name": "follow-up" },
+    { "name": "ai-agent" },
+    { "name": "gmail" },
+    { "name": "production" }
+  ],
+  "pinData": {},
+  "versionId": "1.0.0",
+  "meta": {
+    "instanceId": "roofing-followup-agent-v1"
+  }
+}
